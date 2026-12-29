@@ -334,6 +334,7 @@ textarea.wr{width:100%;min-height:190px;border:1px solid var(--line);border-radi
 .tr1c>span:last-child{flex:1 1 auto;min-width:0}
 .tr1f{margin-top:6px;display:flex;flex-wrap:wrap;gap:2px 12px}
 .other{display:inline-block;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.oth{display:flex;flex-wrap:wrap;gap:2px 12px}
 </style>
 </head>
 <body>
@@ -345,7 +346,7 @@ textarea.wr{width:100%;min-height:190px;border:1px solid var(--line);border-radi
     <div>
       <h1>노조법 암기장</h1>
       <p class="sub">노동조합 및 노동관계조정법 · 공인노무사 시험 · <span id="basis"></span></p>
-      <a class="other" href="https://hwj-hub.github.io/labor_standards_act/">근로기준법 암기장으로 가기</a>
+      <div class="oth"><a class="other" href="https://hwj-hub.github.io/labor_standards_act/">근로기준법 암기장</a><a class="other" href="https://hwj-hub.github.io/other_labor_laws/">기타 노동법 암기장</a></div>
     </div>
   </div>
   <div class="topr">
@@ -662,6 +663,24 @@ var KEYS = ['특별조정위원회', '중앙노동위원회', '지방노동위�
 var CMPSWAP = { '이상': '초과', '초과': '이상', '이하': '미만', '미만': '이하' };
 var KEYSWAP = { '대통령령': '고용노동부령', '고용노동부령': '대통령령', '행정관청': '노동위원회', '노동위원회': '행정관청', '고용노동부장관': '중앙노동위원회', '중앙노동위원회': '고용노동부장관',
   '단체협약': '취업규칙', '취업규칙': '단체협약', '반수 이상': '과반수', '과반수': '3분의 2 이상', '쌍방': '일방', '일방': '쌍방', '중재재정': '단체협약', '중재위원회': '조정위원회', '조정위원회': '중재위원회', '특별조정위원회': '조정위원회' };
+/* 낱말을 바꾸면 뒤에 붙은 조사도 받침에 맞춘다: 「장관은」 → 「위원회는」 (안 맞추면 조사만 보고 바뀐 곳을 알 수 있다) */
+var JOSA = [['은', '는'], ['이', '가'], ['을', '를'], ['과', '와']];
+function hasBat(w) {      /* 1 받침 있음 · 2 ㄹ받침 · 0 없음 */
+  var c = w.charAt(w.length - 1), n = c.charCodeAt(0);
+  if (n >= 0xAC00 && n <= 0xD7A3) { var j = (n - 0xAC00) % 28; return j === 0 ? 0 : j === 8 ? 2 : 1; }
+  if (/\d/.test(c)) return { '0': 1, '1': 2, '2': 0, '3': 1, '4': 0, '5': 0, '6': 1, '7': 2, '8': 2, '9': 0 }[c];
+  return 1;
+}
+function josaFix(word, rest) {
+  var b = hasBat(word), m;
+  if ((m = /^(으로|로)(?=부터|서|써|[^가-힣]|$)/.exec(rest))) return (b === 1 ? '으로' : '로') + rest.slice(m[1].length);
+  if (/^이나(?![가-힣])|^나(?![가-힣])/.test(rest)) return (b ? '이나' : '나') + rest.replace(/^이?나/, '');
+  for (var i = 0; i < JOSA.length; i++) {
+    var p = JOSA[i], c = rest.charAt(0);
+    if ((c === p[0] || c === p[1]) && !/^[가-힣]/.test(rest.slice(1))) return (b ? p[0] : p[1]) + rest.slice(1);
+  }
+  return rest;
+}
 var TOKC = {};
 function tokenize(text) {
   if (TOKC[text]) return TOKC[text];
@@ -1008,6 +1027,7 @@ function stmt(u, mu, mode) {
   var h = '';
   tokenize(u.text).forEach(function (t, i) {
     if (mu && i === mu.i) { var s = mode === 'om' ? t.s : mu.to; h += mode === 'q' ? esc(s) : '<mark>' + esc(s) + '</mark>'; }
+    else if (mu && mu.to && i === mu.i + 1 && mode !== 'om' && t.t === 'txt') h += esc(josaFix(mu.to, t.s));
     else h += esc(t.s);
   });
   return h;
@@ -1715,7 +1735,7 @@ function renderX1Setup() {
   var done = 0, right = 0;
   EX.q1.forEach(function (q) { var st = S.ex[q.id]; if (st) { done++; if (st[2]) right++; } });
   var h = '<div class="card"><h2>1차 기출 풀기 <small class="lead">노조법 · 기출 ' + EX.q1.length + '문제 · 예상 ' + EX.p1.length + '문제</small></h2>' +
-    '<p class="lead">공단이 큐넷에 공개한 1차 「노동법(2)」 문제 가운데 노조법 문제예요(노동위원회법 등 다른 법률 문제는 빠져 있어요). 보기 순서를 섞어서 내고, 법이 바뀌어 지금과 맞지 않는 지문은 현행 법에 맞게 고쳤어요(고친 문제에는 표시가 붙어요). 「예상 문제」는 기출이 아니라 이 도구에서 만든 모의 문제이고, 화면에 따로 표시해요.</p>' +
+    '<p class="lead">공단이 큐넷에 공개한 1차 「노동법(2)」 문제 가운데 노조법 문제예요(노동위원회법 등 다른 법률 문제는 「기타 노동법 암기장」에 있어요). 보기 순서를 섞어서 내고, 법이 바뀌어 지금과 맞지 않는 지문은 현행 법에 맞게 고쳤어요(고친 문제에는 표시가 붙어요). 「예상 문제」는 기출이 아니라 이 도구에서 만든 모의 문제이고, 화면에 따로 표시해요.</p>' +
     '<div class="modes" id="x1Modes" style="margin-top:12px">' +
     '<button type="button" class="mode" data-m="year"><b>회차별로 풀기</b><span>한 해 문제를 시험지 순서대로 풀어요.</span></button>' +
     '<button type="button" class="mode" data-m="mix"><b>섞어 풀기</b><span>여러 해 문제를 주제별로 골라 무작위로 풀어요.</span></button>' +
